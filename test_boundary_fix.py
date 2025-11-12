@@ -25,49 +25,99 @@ def test_logic():
         {
             "name": "正常情况：有足够的未来数据",
             "cal_len": 100,
+            "start_index": 20,
             "end_index": 50,
+            "max_backtrack_days": 10,
             "max_future_days": 30,
-            "expected_index": 80,
+            "expected_start": 10,
+            "expected_end": 80,
             "should_warn": False
         },
         {
             "name": "边界情况：恰好不超出范围",
             "cal_len": 100,
+            "start_index": 20,
             "end_index": 69,
+            "max_backtrack_days": 10,
             "max_future_days": 30,
-            "expected_index": 99,
+            "expected_start": 10,
+            "expected_end": 99,
             "should_warn": False
         },
         {
             "name": "不足情况：超出数据范围",
             "cal_len": 100,
+            "start_index": 20,
             "end_index": 80,
+            "max_backtrack_days": 10,
             "max_future_days": 30,
-            "expected_index": 99,
+            "expected_start": 10,
+            "expected_end": 99,
+            "should_warn": True
+        },
+        {
+            "name": "end_index超出边界",
+            "cal_len": 100,
+            "start_index": 20,
+            "end_index": 150,  # 超出cal_len
+            "max_backtrack_days": 10,
+            "max_future_days": 30,
+            "expected_start": 10,
+            "expected_end": 99,
+            "should_warn": True
+        },
+        {
+            "name": "start_index回溯不足",
+            "cal_len": 100,
+            "start_index": 5,
+            "end_index": 50,
+            "max_backtrack_days": 10,
+            "max_future_days": 30,
+            "expected_start": 0,
+            "expected_end": 80,
             "should_warn": True
         }
     ]
 
     for scenario in scenarios:
         cal_len = scenario["cal_len"]
+        start_index = scenario["start_index"]
         end_index = scenario["end_index"]
+        max_backtrack_days = scenario["max_backtrack_days"]
         max_future_days = scenario["max_future_days"]
 
-        # 模拟新逻辑
+        warnings_raised = 0
+
+        # 模拟新逻辑 - end_index边界检查
+        if end_index >= cal_len:
+            end_index = cal_len - 1
+            warnings_raised += 1
+
+        # 模拟新逻辑 - start_index边界检查
+        if start_index - max_backtrack_days < 0:
+            result_start = 0
+            warnings_raised += 1
+        else:
+            result_start = start_index - max_backtrack_days
+
+        # 模拟新逻辑 - future_days检查
         target_end_index = end_index + max_future_days
         if target_end_index >= cal_len:
-            result_index = cal_len - 1
-            should_warn = True
+            result_end = cal_len - 1
+            warnings_raised += 1
         else:
-            result_index = target_end_index
-            should_warn = False
+            result_end = target_end_index
 
-        passed = (result_index == scenario["expected_index"] and
+        should_warn = warnings_raised > 0
+
+        passed = (result_start == scenario["expected_start"] and
+                 result_end == scenario["expected_end"] and
                  should_warn == scenario["should_warn"])
 
         status = "✓" if passed else "✗"
         print(f"  {status} {scenario['name']}")
-        print(f"    期望索引: {scenario['expected_index']}, 实际: {result_index}")
+        print(f"    期望 start: {scenario['expected_start']}, 实际: {result_start}")
+        print(f"    期望 end: {scenario['expected_end']}, 实际: {result_end}")
         print(f"    应该警告: {scenario['should_warn']}, 实际: {should_warn}")
 
         if not passed:

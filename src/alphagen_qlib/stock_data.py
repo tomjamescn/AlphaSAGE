@@ -89,9 +89,29 @@ class StockData:
         cal: np.ndarray = D.calendar(freq=self.freq)
         start_index = cal.searchsorted(pd.Timestamp(self._start_time))  # type: ignore
         end_index = cal.searchsorted(pd.Timestamp(self._end_time))  # type: ignore
-        real_start_time = cal[start_index - self.max_backtrack_days]
-        if cal[end_index] != pd.Timestamp(self._end_time):
+
+        # Boundary check for end_index before accessing cal array
+        if end_index >= len(cal):
+            warnings.warn(
+                f"Requested end_time {self._end_time} is beyond available data range "
+                f"(latest: {cal[-1]}). Using latest available date.",
+                UserWarning
+            )
+            end_index = len(cal) - 1
+        elif cal[end_index] != pd.Timestamp(self._end_time):
             end_index -= 1
+
+        # Boundary check for start_index
+        if start_index - self.max_backtrack_days < 0:
+            warnings.warn(
+                f"Requested start_time {self._start_time} with {self.max_backtrack_days} "
+                f"backtrack days is before available data range (earliest: {cal[0]}). "
+                f"Using earliest available date.",
+                UserWarning
+            )
+            real_start_time = cal[0]
+        else:
+            real_start_time = cal[start_index - self.max_backtrack_days]
 
         # Smart boundary handling: check if we have enough future data
         target_end_index = end_index + self.max_future_days
@@ -99,7 +119,7 @@ class StockData:
             actual_future_days = len(cal) - 1 - end_index
             warnings.warn(
                 f"Insufficient data: requested {self.max_future_days} future days "
-                f"(until {cal[min(target_end_index, len(cal)-1)]}) "
+                f"(until approximately {pd.Timestamp(self._end_time) + pd.Timedelta(days=self.max_future_days)}) "
                 f"but data only available until {cal[-1]}. "
                 f"Using maximum available range with {actual_future_days} future days.",
                 UserWarning
