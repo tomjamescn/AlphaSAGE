@@ -83,6 +83,7 @@ class StockData:
         # It might throw on illegal expressions like "Ref(constant, dtime)"
         from qlib.data.dataset.loader import QlibDataLoader
         from qlib.data import D
+        import warnings
         if not isinstance(exprs, list):
             exprs = [exprs]
         cal: np.ndarray = D.calendar(freq=self.freq)
@@ -91,7 +92,22 @@ class StockData:
         real_start_time = cal[start_index - self.max_backtrack_days]
         if cal[end_index] != pd.Timestamp(self._end_time):
             end_index -= 1
-        real_end_time = cal[end_index + self.max_future_days]
+
+        # Smart boundary handling: check if we have enough future data
+        target_end_index = end_index + self.max_future_days
+        if target_end_index >= len(cal):
+            actual_future_days = len(cal) - 1 - end_index
+            warnings.warn(
+                f"Insufficient data: requested {self.max_future_days} future days "
+                f"(until {cal[min(target_end_index, len(cal)-1)]}) "
+                f"but data only available until {cal[-1]}. "
+                f"Using maximum available range with {actual_future_days} future days.",
+                UserWarning
+            )
+            real_end_time = cal[-1]
+        else:
+            real_end_time = cal[target_end_index]
+
         result =  (QlibDataLoader(config=exprs,freq=self.freq)  # type: ignore
                 .load(self._instrument, real_start_time, real_end_time))
         return result
