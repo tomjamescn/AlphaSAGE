@@ -1,4 +1,4 @@
-import torch 
+import torch
 import os
 from gan.utils import load_pickle
 from alphagen_generic.features import *
@@ -12,6 +12,7 @@ from tqdm import tqdm
 import numpy as np
 
 from alphagen.utils.correlation import batch_pearsonr, batch_spearmanr, batch_ret, batch_sharpe_ratio, batch_max_drawdown
+from alphagen.utils.random import reseed_everything
 from gan.utils.builder import exprs2tensor
 
 
@@ -522,9 +523,11 @@ if __name__ == '__main__':
     parser.add_argument('--linear_dep_tol', type=float, default=1e-10,
                         help="Tolerance for linear dependence detection.")
     args = parser.parse_args()
-    
-    # Set seed for reproducibility
-    torch.manual_seed(args.seed)
-    np.random.seed(args.seed)
+
+    # Set seed for reproducibility across different hardware
+    # deterministic=True ensures consistent results across different hardware (CPU/GPU, different GPU models)
+    # This may reduce performance but guarantees reproducibility
+    reseed_everything(args.seed, deterministic=True)
+    print(f"Random seed set to {args.seed} with deterministic mode enabled for hardware consistency.")
 
     run(args)

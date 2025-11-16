@@ -20,6 +20,7 @@ from src.alpha_gfn.alpha_pool import AlphaPoolGFN
 from src.alphagen.data.expression import *
 from src.alphagen_qlib.stock_data import StockData
 from src.alphagen.utils.correlation import batch_pearsonr
+from src.alphagen.utils.random import reseed_everything
 from src.alpha_gfn.gflownet import EntropyTBGFlowNet
 
 from gfn.samplers import Sampler
@@ -139,10 +140,9 @@ class WeightScheduler:
         return current_ssl_weight, current_nov_weight
 
 def train(args):
-    # Reproducibility
-    torch.manual_seed(args.seed)
-    random.seed(args.seed)
-    np.random.seed(args.seed)
+    # Reproducibility - ensure consistent results across different hardware
+    reseed_everything(args.seed, deterministic=True)
+    print(f"Random seed set to {args.seed} with deterministic mode enabled for hardware consistency.")
 
     device = torch.device('cuda:0' if torch.cuda.is_available() else 'cpu')
     if args.instrument == 'sp500':
